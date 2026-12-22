@@ -4,6 +4,9 @@ local root = vim.fs.normalize(vim.fn.fnamemodify(debug.getinfo(1, 'S').source:su
 local nvim = vim.env.TUNER_TEST_NVIM or vim.v.progpath
 -- 設定の中で呼ぶ外部コマンドには、必ずある nvim を使う
 vim.env.PATH = vim.fs.dirname(vim.v.progpath) .. (vim.fn.has('win32') == 1 and ';' or ':') .. vim.env.PATH
+if vim.fn.has('win32') == 1 then
+  vim.env.SHELL = nil -- Git Bash から動かすと 'shell' が bash になり、cmd.exe 用の標準の設定では動かない
+end
 local function start(...)
   return vim.system({ vim.v.progpath, '-l', root .. '/lua/neovim_doctor/cli.lua', '--nvim', nvim, '--no-color', '--lang', 'ja', '-u', root .. '/tests/config/init.vim', ... }, { text = true, timeout = 60000 })
 end
