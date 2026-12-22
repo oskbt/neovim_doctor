@@ -230,6 +230,10 @@ local function full_report(T)
   return rep
 end
 
+local function run_module(name, T)
+  return load(name, H, tr, T, owner).check()
+end
+
 local function finish(res)
   local f = assert(io.open(req.out, 'wb'))
   f:write(vim.mpack.encode(res))
@@ -259,9 +263,16 @@ local function run()
       res.node = strip(T.func((req.arg:gsub('%(%)$', ''))))
     elseif req.what == 'all' then
       res.report = full_report(T)
+      res.twice = vim.iter(H.times):filter(function(f, n) return n > 1 and owner(f) == 'user' end):map(function(f, n) return { file = f, times = n } end):totable()
+    end
+    if req.what == 'all' or req.what == 'options' then
+      res.options = run_module('options', T)
+    end
+    if req.what == 'all' or req.what == 'autocmds' then
+      res.autocmds = run_module('autocmds', T)
     end
     if req.what == 'all' or req.what == 'features' then
-      res.features = load('features', H, tr)
+      res.features = load('features', H, tr, load)
     end
     if req.what == 'all' or req.what == 'help' then
       res.help = Help.check(T, req.arg, function(n) return strip(n) end, maps)

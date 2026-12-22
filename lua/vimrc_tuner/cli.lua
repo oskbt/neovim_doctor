@@ -19,6 +19,8 @@ USAGE.ja = [[
                     < > の代わりに { } でも書ける          例: vimrc_tuner key "{C-n}"
   command <名前>    コマンドの先をたどる                     例: vimrc_tuner command Files
   function <名前>   関数の先をたどる                         例: vimrc_tuner function foo#bar
+  options           オプションが、どこで何に変えられ、そのとおりに効くかを調べる
+  autocmds          autocmd の呼び先と、二重の登録を調べる
   features          Neovim の機能と、その裏側 (外部ツール) が使えるかを試す
   help [種類]       :help に載っている項目を全部調べる
                     種類: keys commands functions options events lua api
@@ -45,6 +47,8 @@ Usage: vimrc_tuner [command] [options]
                     { } can be written for < >                  e.g. vimrc_tuner key "{C-n}"
   command <name>    follow a command                            e.g. vimrc_tuner command Files
   function <name>   follow a function                           e.g. vimrc_tuner function foo#bar
+  options           show which options are changed where, and whether they take effect
+  autocmds          check what autocommands call, and duplicate ones
   features          try Neovim features and the external tools behind them
   help [kind]       check everything documented in :help
                     kinds: keys commands functions options events lua api
@@ -113,11 +117,11 @@ do
     i = i + 1
   end
   if pos[1] then
-    local names = { key = 'key', command = 'command', cmd = 'command', ['function'] = 'function', func = 'function', features = 'features', help = 'help', ssh = 'ssh' }
+    local names = { key = 'key', command = 'command', cmd = 'command', ['function'] = 'function', func = 'function', features = 'features', help = 'help', ssh = 'ssh', options = 'options', autocmds = 'autocmds' }
     o.what = names[pos[1]] or die(tr('知らない命令: ') .. pos[1] .. tr(' (--help で使い方)'))
     if o.what == 'help' then
       o.arg = pos[2]
-    elseif o.what ~= 'features' then
+    elseif o.what == 'key' or o.what == 'command' or o.what == 'function' or o.what == 'ssh' then
       o.arg = pos[2] or die(pos[1] .. tr(' に調べるものを書く'))
       if o.what == 'key' then
         -- < と > はシェルで特別な意味を持つので、{leader}f とも書ける
@@ -431,6 +435,73 @@ local function features_view()
   put()
 end
 
+local function options_view(brief)
+  local r = res.options
+  local function mine(list)
+    return o.all and list or vim.iter(list):filter(function(x) return x.owner == 'user' end):totable()
+  end
+  local problems = mine(r.problems)
+  if #problems > 0 then
+    section(tr('期待どおりに効かないかもしれないオプション'), #problems)
+    limited(problems, function(x)
+      failed = failed or x.level == 'broken'
+      put(('  %s %s=%s'):format(MARK[x.level], x.name, clip(x.value, 60)))
+      put('      ' .. x.note .. '  ' .. c('dim', loc(x)))
+    end)
+  end
+  if #r.missing > 0 then
+    section(tr('この Neovim では何も起きないオプション'), #r.missing)
+    limited(r.missing, function(x)
+      put(('  %s  %s'):format(pad(clip(x.text, 30), 32), c('dim', loc(x))))
+    end)
+  end
+  if #r.overridden > 0 then
+    section(tr('何度も設定しているオプション'), #r.overridden)
+    limited(r.overridden, function(x)
+      put('  ' .. x.name)
+      for _, e in ipairs(x.events) do
+        put(('    %s %s  %s'):format(loc(e) == loc(x.current) and c('green', '→') or ' ', c('dim', loc(e)), clip(e.text, 60)))
+      end
+    end)
+  end
+  if not brief then
+    section(tr('標準から変えているオプション'), #r.changed)
+    for _, x in ipairs(r.changed) do
+      put(('  %s = %s  (%s %s)'):format(x.name, clip(x.value, 60), tr('標準'), clip(x.default, 40)))
+      put('      ' .. c('dim', x.file and loc(x) or tr('Neovim が起動時に設定')))
+    end
+    put()
+    if r.same > 0 then
+      put(tr('標準と同じ値を設定しているオプション %d (書かなくても同じ)'):format(r.same))
+    end
+  end
+end
+
+local function autocmds_view()
+  local r = res.autocmds
+  local broken = vim.iter(r.broken):filter(function(x) return o.all or x.owner == 'user' end):totable()
+  local doubled = vim.iter(r.doubled):filter(function(x) return o.all or x.owner == 'user' end):totable()
+  if #broken > 0 then
+    section(tr('呼び先に問題のある autocmd'), #broken)
+    limited(broken, function(x)
+      failed = failed or x.worst == 'broken'
+      put(('  %s %s %s  %s'):format(MARK[x.worst], clip(table.concat(x.events, ','), 40), x.pattern, clip(x.cmd, 60)))
+      put('      ' .. c('dim', loc(x)))
+      put('      ' .. clip(x.culprit.text, 60) .. '  … ' .. (x.culprit.note or ''))
+    end)
+  end
+  if #doubled > 0 then
+    section(tr('同じ autocmd が重なっていて、そのたびに何度も動く'), #doubled)
+    limited(doubled, function(x)
+      put(('  %s  %s'):format(tr('%d 回'):format(x.times), clip(table.concat(x.events, ',') .. ' ' .. x.pattern .. '  ' .. x.cmd, 80)))
+      for _, p in ipairs(x.places) do
+        put('      ' .. c('dim', loc(p)))
+      end
+    end)
+  end
+  return #broken + #doubled
+end
+
 local HELP = {
   { 'keys', tr('キー') }, { 'commands', tr('コマンド') }, { 'functions', tr('関数') }, { 'options', tr('オプション') },
   { 'events', tr('イベント') }, { 'lua', tr('Lua の関数') }, { 'api', 'API' },
@@ -540,6 +611,12 @@ elseif o.what == 'all' then
       put('      ' .. c('dim', loc(x)))
     end)
   end
+  if #res.twice > 0 then
+    section(tr('何度も読み込まれている設定ファイル'), #res.twice)
+    limited(res.twice, function(x) put(('  %s  %s'):format(tr('%d 回'):format(x.times), c('dim', loc(x)))) end)
+  end
+  options_view(true)
+  autocmds_view()
   help_view(true)
   features_view()
   if res.messages ~= '' then
@@ -550,6 +627,13 @@ elseif o.what == 'all' then
     end
   end
   put((tr('調べた割り当て %d・コマンド %d。先を追い切れなかった割り当て %d')):format(rep.counts.maps, rep.counts.commands, rep.counts.unknown))
+elseif o.what == 'options' then
+  options_view(false)
+elseif o.what == 'autocmds' then
+  if autocmds_view() == 0 then
+    put(c('green', '✓ ') .. tr('問題は見つからなかった'))
+  end
+  put(tr('調べた autocmd %d (うち自分の設定 %d)'):format(res.autocmds.count, res.autocmds.mine))
 elseif o.what == 'help' then
   help_view(false)
 else

@@ -883,6 +883,21 @@ function M.func(name)
   return root.children[1]
 end
 
+--- 式の先をたどる。
+function M.expression(text, sid)
+  local root = node('expr', text)
+  trace_expr(root, text, { sid = sid and sid > 0 and sid or nil, file = H.script(sid), depth = 0, seen = {}, sure = true })
+  return root
+end
+
+--- Ex コマンド 1 行の先をたどる。
+function M.ex(line, sid, file)
+  local root = node('command', line)
+  line = line:gsub('<SID>', 's:'):gsub('<(%a[%w%-]*)>', { afile = 'x', amatch = 'x', abuf = '1' })
+  trace_ex(root, line, { sid = sid, file = file, depth = 0, seen = {}, sure = true })
+  return root
+end
+
 function M.cmd(name)
   local root = node('root', '')
   return M.command(root, name, '', { depth = 0, seen = {}, sure = true })

@@ -76,3 +76,16 @@ function! s:Heredoc() abort
   return x
 endfunction
 nnoremap \| x
+set wildmenu!
+set smartcase
+set shiftwidth=2
+set sw=4
+set nocompatible
+set omnifunc=here#typo
+set whichwrap+=h
+set whichwrap+=l
+autocmd User TunerA call here#typo()
+autocmd User TunerB echo 1
+autocmd User TunerB echo 1
+autocmd User TunerC call here#func()
+set selection=exclusive

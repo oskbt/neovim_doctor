@@ -48,7 +48,9 @@ Plug 'oskbt/vimrc_tuner'
 | `:VimrcTuner key <leader>f` | Follows a key. `-m nx` limits the modes |
 | `:VimrcTuner command Files` | Follows a command |
 | `:VimrcTuner function foo#bar` | Follows a function |
-| `:VimrcTuner features` | Tries Neovim features and the external tools behind them |
+| `:VimrcTuner options` | Shows the options you changed, where, and whether they take effect |
+| `:VimrcTuner autocmds` | Checks what autocommands call, and finds duplicate ones |
+| `:VimrcTuner features` | Tries motions, registers, search, folding, completion and other features, and the external tools behind them |
 | `:VimrcTuner help` | Checks everything documented in `:help`. `help keys` limits the kind |
 | `:VimrcTuner ssh myhost` | Tries to log in to a host with the ssh that `:connect ssh://` uses |
 
@@ -82,6 +84,9 @@ In the Windows command prompt `<` and `>` are special, so write `{leader}f` ther
 - Missing or extra arguments, and `|` after a command defined without `-bar`
 - Mappings that are overridden later, removed, or hidden by a buffer-local mapping
 - Mappings delayed by longer ones, and built-in keys that a shorter mapping makes unreachable
+- Options without effect (`smartcase` without `ignorecase`, an `undodir` that is not writable) and options set more than once
+- Autocommands that call something missing, and duplicates left by a missing `autocmd!`
+- Features that behave differently from the default, and the option behind it
 - Features that your config breaks (compared with Neovim without a config)
 
 Marks: `✓` works, `✗` broken, `!` may fail, `?` cannot be followed further, `↺` replaced by something else
@@ -93,6 +98,7 @@ Marks: `✓` works, `✗` broken, `!` may fail, `?` cannot be followed further, 
 - Commands built while running (`:execute`), functions held in dictionaries and plugins that are not loaded yet
   cannot always be followed.
 - "Works" means that the path is complete. It does not mean that the result is what you want.
+- Features are tried in a scratch buffer without your mappings. `↺` marks the ones whose keys you have remapped.
 - Which keys arrive depends on the terminal, and is not checked.
 - On Windows, `:terminal` is only tried when the shell version prints straight to a terminal.
 

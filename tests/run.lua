@@ -9,7 +9,7 @@ local jobs = {
   all = start('-a'), Q = start('key', 'Q'), a = start('key', '<leader>a', '-m', 'n'), d = start('key', '<leader>d', '-m', 'n'), help = start('help', 'keys'),
   k = start('key', '<leader>k', '-m', 'n'), none = start('key', '<leader>0', '-m', 'n'), guard = start('command', 'Guard'), func = start('function', 'here#typo'),
   brace = start('key', '{leader}a', '-m', 'n'),
-  file = start('key', '<leader>d', '-m', 'n', '-f', root .. '/tests/x.tunertest'), feat = start('features'),
+  file = start('key', '<leader>d', '-m', 'n', '-f', root .. '/tests/x.tunertest'), feat = start('features'), opt = start('options'), au = start('autocmds'),
 }
 local out = {}
 for name, j in pairs(jobs) do
@@ -59,5 +59,19 @@ has('file', '隠れている全体の割り当て')
 has('help', '先に z → <C-Q> が動く')
 has('help', '先に c →', false)
 has('feat', 'gcc  コメントの切り替え')
+has('feat', '↺ v  選択して削除')
+has('feat', '標準と動きが違う: selection=exclusive')
+has('feat', '結果が違う', false)
+has('opt', '✗ wildmenu=false')
+has('opt', "'ignorecase' が無効なので効かない")
+has('opt', '✗ omnifunc=here#typo')
+has('opt', 'nocompatible')
+has('opt', '  shiftwidth\n      ' .. root:gsub(vim.pesc(vim.fs.normalize('~')), '~') .. '/tests/config/init.vim:81  shiftwidth=2\n    → ')
+has('opt', '  whichwrap\n', false)
+has('au', '✗ User TunerA')
+has('au', 'TunerC', false)
+has('au', '2 回  User TunerB')
+has('all', '✗ User TunerA')
+has('all', '✗ omnifunc')
 print(failed == 0 and 'ok\n' or failed .. ' 件失敗\n')
 os.exit(failed == 0 and 0 or 1)

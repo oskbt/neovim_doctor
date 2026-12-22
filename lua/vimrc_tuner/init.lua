@@ -124,7 +124,7 @@ function M.run(args)
   job = this
 end
 
-local SUB = { 'key', 'command', 'function', 'features', 'help', 'ssh' }
+local SUB = { 'key', 'command', 'function', 'options', 'autocmds', 'features', 'help', 'ssh' }
 local KINDS = { 'keys', 'commands', 'functions', 'options', 'events', 'lua', 'api' }
 
 function M.complete(lead, line)

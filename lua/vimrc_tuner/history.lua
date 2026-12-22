@@ -21,6 +21,8 @@ M.MODES = { 'n', 'x', 's', 'o', 'i', 'c', 't' }
 
 M.events = {} ---@type tuner.Event[]
 M.sources = {} ---@type string[]
+M.option_events = {} ---@type {name:string, op:string, text:string, scoped:boolean, gone:boolean, file:string, lnum:integer}[]
+M.times = {} ---@type table<string,integer> 読み込まれた回数
 M.commands = {} ---@type table<string,{file:string,lnum:integer}>
 local TOOL = vim.fs.normalize(vim.fn.fnamemodify(debug.getinfo(1, 'S').source:sub(2), ':p:h')):lower()
 local order_of = {} ---@type table<string,integer>
@@ -161,6 +163,12 @@ local function wrap_api()
       M.commands[name] = { file = file, lnum = lnum }
     end
   end
+  hook('nvim_set_option_value', function(name, value, o)
+    local file, lnum = caller()
+    if file ~= '' then
+      add_option(name, '=', name .. '=' .. tostring(value), o and (o.scope == 'local' or o.buf or o.win) and true or false, file, lnum)
+    end
+  end)
   hook('nvim_create_user_command', command)
   hook('nvim_buf_create_user_command', function(_, name) command(name) end)
 end
@@ -183,6 +191,59 @@ end
 
 function M.get(lhs, mode)
   return canon(vim.fn.maparg(lhs, mode, false, true))
+end
+
+--- オプションの正式な名前。この Neovim で何も起きないものは gone。
+local function option_name(name)
+  local ok, i = pcall(vim.api.nvim_get_option_info2, name, {})
+  if ok then
+    return i.name, vim.fn.exists('+' .. name) == 0
+  end
+  return name, vim.fn.exists('+' .. name) == 0
+end
+
+local function add_option(name, op, text, scoped, file, lnum)
+  local real, gone = option_name(name)
+  table.insert(M.option_events, { name = real, op = op, text = text, value = vim.startswith(text, name) and real .. text:sub(#name + 1) or text, scoped = scoped, gone = gone, file = file, lnum = lnum })
+end
+
+--- `:set` や `let &x =` の文から、設定したオプションを記録する。
+local function read_set(stmt, file, lnum)
+  local s = vim.trim(stmt):gsub('^:+%s*', ''):gsub('^sil%a*!?%s+', '')
+  local let, op = s:match('^let%s+&(%a[%w:]*)%s*([.+%-]?)=')
+  if let then
+    local scope, name = let:match('^([lg]):(.+)$')
+    add_option(name or let, op == '' and '=' or '+=', s, scope == 'l', file, lnum)
+    return
+  end
+  local cmd, rest = s:match('^(set?l?o?c?a?l?)%s+(.+)$')
+  if not cmd or not (cmd == 'se' or cmd == 'set' or cmd:match('^setl')) then
+    cmd, rest = s:match('^(setg%a*)%s+(.+)$')
+    if not cmd then
+      return
+    end
+  end
+  for item in rest:gsub('\\ ', '\1'):gmatch('%S+') do
+    if item:sub(1, 1) == '"' then
+      break
+    end
+    item = item:gsub('\1', '\\ ')
+    local name, o = item:match('^(%a+)([+^%-]?=)')
+    if not name then
+      name, o = item:match('^(%a+):')
+      o = name and '='
+    end
+    if not name and item:match('^%a+[!&]?%a*$') then
+      name = item:match('^%a+')
+      if vim.fn.exists('&' .. name) == 0 then
+        name = vim.startswith(name, 'inv') and name:sub(4) or name:gsub('^no', '')
+      end
+      o = '='
+    end
+    if name then
+      add_option(name, o, item, cmd:match('^setl') ~= nil, file, lnum)
+    end
+  end
 end
 
 local names = {} ---@type table<string,{op:string,mode:string}>
@@ -268,6 +329,8 @@ local function read_profile(path)
     local script = line:match('^SCRIPT  (.+)$')
     if script then
       file, lnum = norm(script), -1
+    elseif file and lnum < 0 and line:match('^Sourced %d+ time') then
+      M.times[file] = tonumber(line:match('%d+'))
     elseif line:match('^FUNCTION ') then
       file = nil
     elseif file then
@@ -278,6 +341,11 @@ local function read_profile(path)
       else
         lnum = lnum + 1
         local text = line:sub(29)
+        if tonumber(line:sub(1, 5)) and (text:find('se[t ]') or text:find('let &', 1, true)) and not text:match('^%s*au%a*!?%s') then
+          for _, st in ipairs(statements(text)) do
+            pcall(read_set, st, file, lnum)
+          end
+        end
         if tonumber(line:sub(1, 5)) and text:lower():find('map', 1, true) or text:match('^%s*[nvxoic]no?r?%a*%s') then
           if not text:match('^%s*au%a*!?%s') then
             for _, st in ipairs(statements(text)) do
@@ -358,6 +426,12 @@ function M.stop()
   read_profile(prof)
   vim.fn.delete(prof)
   table.sort(M.events, function(a, b)
+    return a.order < b.order
+  end)
+  for i, e in ipairs(M.option_events) do
+    e.order = (order_of[e.file] or 1e6) * 1e6 + e.lnum + i * 1e-6
+  end
+  table.sort(M.option_events, function(a, b)
     return a.order < b.order
   end)
 end

@@ -1,6 +1,6 @@
 --- Neovim の機能が使えるかを試す。素の Neovim でも同じことをして比べる。
 --- 利用者のマップは実行しない。標準のままのときだけ、実際に動かす。
-local H, tr = ...
+local H, tr, load = ...
 local out = {}
 
 ---@param fn fun(): boolean|nil, string?  true=使える false=使えない nil=対象外
@@ -12,7 +12,13 @@ local function check(group, name, fn)
   if res == true then
     note = nil
   end
-  table.insert(out, { group = group, name = name, ok = res, note = note, na = res == nil })
+  local at = #out + 1 -- 同じ見出しのものは続けて並べる
+  for i, f in ipairs(out) do
+    if f.group == group then
+      at = i + 1
+    end
+  end
+  table.insert(out, at, { group = group, name = name, ok = res, note = note, na = res == nil })
 end
 
 --- 使い捨てのバッファで `keys` を打った結果
@@ -61,7 +67,6 @@ for _, t in ipairs({
   { 'u', tr('元に戻す'), { 'abc' }, 'xu', { 'abc' }, { 'u' } },
   { '<C-r>', tr('やり直し'), { 'abc' }, 'xu<C-r>', { 'bc' }, { '<C-r>' } },
   { 'ciw', tr('テキストオブジェクト'), { 'foo bar' }, 'ciwX<Esc>', { 'X bar' }, { 'c' } },
-  { '<C-v>', tr('矩形選択'), { 'ab', 'ab' }, '<C-v>jd', { 'b', 'b' }, { '<C-v>' } },
   { '<C-a>', tr('数を増やす'), { '1' }, '<C-a>', { '2' }, { '<C-a>' } },
   { '@', tr('マクロの実行'), { 'abc' }, '@z', { 'c' }, { '@' } },
 }) do
@@ -86,6 +91,20 @@ check(tr('編集'), tr('gcc  コメントの切り替え'), function()
   end
   return edit({ 'x' }, 'gcc', { remap = true, commentstring = '# %s' })[1] == '# x', tr('結果が違う')
 end)
+
+do
+  local changed = {} ---@type table<string,string>
+  for name in pairs(vim.api.nvim_get_all_options_info()) do
+    local ok, i = pcall(vim.api.nvim_get_option_info2, name, {})
+    if ok and i.was_set then
+      local v = vim.api.nvim_get_option_value(name, {})
+      if tostring(v) ~= tostring(i.default) then
+        changed[name] = tostring(v)
+      end
+    end
+  end
+  load('vimfeatures', H, tr, check, changed)
+end
 
 -- 標準のキー ------------------------------------------------------------------
 for _, t in ipairs({
