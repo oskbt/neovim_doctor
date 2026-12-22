@@ -1,9 +1,9 @@
 -- リポジトリの中で: nvim -l tests/plugin.lua
 local root = vim.fs.normalize(vim.fn.fnamemodify(debug.getinfo(1, 'S').source:sub(2), ':p:h:h'))
 -- 訳の抜けがないか
-local en = dofile(root .. '/lua/vimrc_tuner/i18n.lua').EN
+local en = dofile(root .. '/lua/nvimrc_tuner/i18n.lua').EN
 local used = {}
-for _, f in ipairs(vim.fn.glob(root .. '/lua/vimrc_tuner/*.lua', true, true)) do
+for _, f in ipairs(vim.fn.glob(root .. '/lua/nvimrc_tuner/*.lua', true, true)) do
   local text = table.concat(vim.fn.readfile(f), '\n')
   for q, s in text:gmatch('%f[%w]tr%(([\'"])(.-)%1%)') do
     s = assert(loadstring('return ' .. q .. s .. q))()
@@ -20,11 +20,11 @@ for s in pairs(en) do
 end
 
 vim.opt.runtimepath:prepend(root)
-vim.cmd('source ' .. root .. '/plugin/vimrc_tuner.lua')
-assert(vim.deep_equal(vim.fn.getcompletion('VimrcTuner h', 'cmdline'), { 'help' }))
-assert(vim.deep_equal(vim.fn.getcompletion('VimrcTuner help o', 'cmdline'), { 'options' }))
+vim.cmd('source ' .. root .. '/plugin/nvimrc_tuner.lua')
+assert(vim.deep_equal(vim.fn.getcompletion('NvimrcTuner h', 'cmdline'), { 'help' }))
+assert(vim.deep_equal(vim.fn.getcompletion('NvimrcTuner help o', 'cmdline'), { 'options' }))
 local function run(args)
-  vim.cmd('VimrcTuner ' .. args .. ' -u ' .. root .. '/tests/config/init.vim')
+  vim.cmd('NvimrcTuner ' .. args .. ' -u ' .. root .. '/tests/config/init.vim')
   local buf = vim.api.nvim_get_current_buf()
   local text
   assert(vim.wait(30000, function()
@@ -35,10 +35,10 @@ local function run(args)
   return text, buf
 end
 vim.cmd('edit ' .. root .. '/tests/x.lua')
-vim.g.vimrc_tuner_lang = 'en'
+vim.g.nvimrc_tuner_lang = 'en'
 local text = run('key <leader>b -m n')
 assert(text:find('✗ broken', 1, true) and text:find('not defined', 1, true), text)
-vim.g.vimrc_tuner_lang = 'ja'
+vim.g.nvimrc_tuner_lang = 'ja'
 local buf
 text, buf = run('key Q -m n')
 assert(text:find('✗ 使えない', 1, true), text)

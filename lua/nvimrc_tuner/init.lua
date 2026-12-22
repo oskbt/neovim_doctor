@@ -1,8 +1,8 @@
---- :VimrcTuner — cli.lua を裏で動かし、結果をバッファに出す。
+--- :NvimrcTuner — cli.lua を裏で動かし、結果をバッファに出す。
 local M = {}
 
 local here = vim.fs.normalize(vim.fn.fnamemodify(debug.getinfo(1, 'S').source:sub(2), ':p:h'))
-local ns = vim.api.nvim_create_namespace('vimrc_tuner')
+local ns = vim.api.nvim_create_namespace('nvimrc_tuner')
 local COLORS = {
   ['1'] = 'Title', ['2'] = 'Comment', ['31'] = 'DiagnosticError', ['32'] = 'DiagnosticOk',
   ['33'] = 'DiagnosticWarn', ['36'] = 'DiagnosticInfo',
@@ -72,13 +72,13 @@ local function jump(buf)
 end
 
 local function open()
-  local buf = vim.fn.bufnr('^vimrc_tuner://result$')
+  local buf = vim.fn.bufnr('^nvimrc_tuner://result$')
   if buf == -1 then
     buf = vim.api.nvim_create_buf(false, true)
-    vim.api.nvim_buf_set_name(buf, 'vimrc_tuner://result')
-    vim.bo[buf].filetype = 'vimrc_tuner'
-    vim.keymap.set('n', '<CR>', function() jump(buf) end, { buf = buf, nowait = true, desc = 'vimrc_tuner: open the location' })
-    vim.keymap.set('n', 'q', '<Cmd>close<CR>', { buf = buf, nowait = true, desc = 'vimrc_tuner: close' })
+    vim.api.nvim_buf_set_name(buf, 'nvimrc_tuner://result')
+    vim.bo[buf].filetype = 'nvimrc_tuner'
+    vim.keymap.set('n', '<CR>', function() jump(buf) end, { buf = buf, nowait = true, desc = 'nvimrc_tuner: open the location' })
+    vim.keymap.set('n', 'q', '<Cmd>close<CR>', { buf = buf, nowait = true, desc = 'nvimrc_tuner: close' })
   end
   local win = vim.fn.bufwinid(buf)
   if win == -1 then
@@ -96,7 +96,7 @@ local job ---@type vim.SystemObj?
 
 ---@param args string[]
 function M.run(args)
-  local lang = dofile(here .. '/i18n.lua').lang(vim.g.vimrc_tuner_lang)
+  local lang = dofile(here .. '/i18n.lua').lang(vim.g.nvimrc_tuner_lang)
   local cmd = { vim.v.progpath, '-l', here .. '/cli.lua' }
   vim.list_extend(cmd, args)
   vim.list_extend(cmd, { '--color', '--lang', lang })

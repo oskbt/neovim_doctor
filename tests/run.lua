@@ -3,7 +3,7 @@
 local root = vim.fs.normalize(vim.fn.fnamemodify(debug.getinfo(1, 'S').source:sub(2), ':p:h:h'))
 local nvim = vim.env.TUNER_TEST_NVIM or vim.v.progpath
 local function start(...)
-  return vim.system({ vim.v.progpath, '-l', root .. '/lua/vimrc_tuner/cli.lua', '--nvim', nvim, '--no-color', '--lang', 'ja', '-u', root .. '/tests/config/init.vim', ... }, { text = true, timeout = 60000 })
+  return vim.system({ vim.v.progpath, '-l', root .. '/lua/nvimrc_tuner/cli.lua', '--nvim', nvim, '--no-color', '--lang', 'ja', '-u', root .. '/tests/config/init.vim', ... }, { text = true, timeout = 60000 })
 end
 local jobs = {
   all = start('-a'), Q = start('key', 'Q'), a = start('key', '<leader>a', '-m', 'n'), d = start('key', '<leader>d', '-m', 'n'), help = start('help', 'keys'),

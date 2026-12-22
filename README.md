@@ -1,6 +1,6 @@
 English | [日本語](README.ja.md)
 
-# vimrc_tuner
+# nvimrc_tuner
 
 Finds out what works and what does not in Neovim with your vimrc.
 
@@ -9,7 +9,7 @@ program, and shows where the path breaks and which setting overrides which, with
 What the mappings do is not run.
 
 ```
-:VimrcTuner key Q
+:NvimrcTuner key Q
 
 Q (Normal)  ✗ broken
   ✓ map      Q → :NoSuchCommand<CR>
@@ -31,48 +31,48 @@ Neovim 0.12 or later. Nothing else.
 [vim-plug](https://github.com/junegunn/vim-plug):
 
 ```vim
-Plug 'oskbt/vimrc_tuner'
+Plug 'oskbt/nvimrc_tuner'
 ```
 
 [lazy.nvim](https://github.com/folke/lazy.nvim):
 
 ```lua
-{ 'oskbt/vimrc_tuner', cmd = 'VimrcTuner' }
+{ 'oskbt/nvimrc_tuner', cmd = 'NvimrcTuner' }
 ```
 
 ## Usage
 
 | Command | What it does |
 |---|---|
-| `:VimrcTuner` | Checks the whole config and lists what has problems |
-| `:VimrcTuner key <leader>f` | Follows a key. `-m nx` limits the modes |
-| `:VimrcTuner command Files` | Follows a command |
-| `:VimrcTuner function foo#bar` | Follows a function |
-| `:VimrcTuner options` | Shows the options you changed, where, and whether they take effect |
-| `:VimrcTuner autocmds` | Checks what autocommands call, and finds duplicate ones |
-| `:VimrcTuner features` | Tries motions, registers, search, folding, completion and other features, and the external tools behind them |
-| `:VimrcTuner help` | Checks everything documented in `:help`. `help keys` limits the kind |
-| `:VimrcTuner ssh myhost` | Tries to log in to a host with the ssh that `:connect ssh://` uses |
+| `:NvimrcTuner` | Checks the whole config and lists what has problems |
+| `:NvimrcTuner key <leader>f` | Follows a key. `-m nx` limits the modes |
+| `:NvimrcTuner command Files` | Follows a command |
+| `:NvimrcTuner function foo#bar` | Follows a function |
+| `:NvimrcTuner options` | Shows the options you changed, where, and whether they take effect |
+| `:NvimrcTuner autocmds` | Checks what autocommands call, and finds duplicate ones |
+| `:NvimrcTuner features` | Tries motions, registers, search, folding, completion and other features, and the external tools behind them |
+| `:NvimrcTuner help` | Checks everything documented in `:help`. `help keys` limits the kind |
+| `:NvimrcTuner ssh myhost` | Tries to log in to a host with the ssh that `:connect ssh://` uses |
 
 In the result, `<CR>` opens the file and line under the cursor, and `q` closes the window.
 
 Options:
 
 - `-a` also shows problems inside plugins, and full lists.
-- `-f {file}` checks with that file open, which shows filetype-specific mappings. `:VimrcTuner key` uses the
+- `-f {file}` checks with that file open, which shows filetype-specific mappings. `:NvimrcTuner key` uses the
   current file by itself.
 - `--nvim {path}` checks the same config with another Neovim.
 - `-u {vimrc}` checks another config.
 
-The language follows `v:lang`. To choose it, set `g:vimrc_tuner_lang` to `'en'` or `'ja'`.
+The language follows `v:lang`. To choose it, set `g:nvimrc_tuner_lang` to `'en'` or `'ja'`.
 
 ### From the shell
 
 The same check runs without the plugin, which helps when the config does not even start. Everything is written in
-Lua; the files `vimrc_tuner` (sh), `vimrc_tuner.cmd` and `vimrc_tuner.ps1` only start it, and are the same as:
+Lua; the files `nvimrc_tuner` (sh), `nvimrc_tuner.cmd` and `nvimrc_tuner.ps1` only start it, and are the same as:
 
 ```
-nvim -l lua/vimrc_tuner/cli.lua key "<leader>f"
+nvim -l lua/nvimrc_tuner/cli.lua key "<leader>f"
 ```
 
 In the Windows command prompt `<` and `>` are special, so write `{leader}f` there. `--help` lists all options.

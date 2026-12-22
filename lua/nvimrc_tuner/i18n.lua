@@ -183,7 +183,7 @@ local EN = {
   ['  置き換えた先が使えない %d'] = '  %d replaced by something broken',
   ['  届かない %d'] = '  %d unreachable',
   ['  この Neovim にはない %d'] = '  %d not in this Neovim',
-  ['  内訳は vimrc_tuner help'] = '  details: vimrc_tuner help',
+  ['  内訳は nvimrc_tuner help'] = '  details: nvimrc_tuner help',
   ['Neovim %s  設定: %s  (読み込んだファイル %d)'] = 'Neovim %s  config: %s  (%d files loaded)',
   ['なし'] = 'none',
   [' にはどのモードでも割り当てがない'] = ' is not mapped in any mode',
@@ -300,7 +300,7 @@ end
 --- 言語を決める。指定がなければ Neovim の表示言語に従う。
 ---@param want? string
 function M.lang(want)
-  want = want or vim.env.VIMRC_TUNER_LANG
+  want = want or vim.env.NVIMRC_TUNER_LANG
   if want == 'ja' or want == 'en' then
     return want
   end

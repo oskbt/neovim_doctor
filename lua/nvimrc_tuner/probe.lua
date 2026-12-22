@@ -1,11 +1,11 @@
 --- 調べる対象の Neovim の中で、設定より先に読み込まれる。
 --- 設定を読み終えたら調べて、結果をファイルに書いて終わる。
-local root = vim.env.VIMRC_TUNER_ROOT
-local req = vim.mpack.decode(vim.fn.readblob(vim.env.VIMRC_TUNER_REQ))
-vim.env.VIMRC_TUNER_ROOT, vim.env.VIMRC_TUNER_REQ = nil, nil
+local root = vim.env.NVIMRC_TUNER_ROOT
+local req = vim.mpack.decode(vim.fn.readblob(vim.env.NVIMRC_TUNER_REQ))
+vim.env.NVIMRC_TUNER_ROOT, vim.env.NVIMRC_TUNER_REQ = nil, nil
 
 local function load(name, ...)
-  return assert(loadfile(root .. '/lua/vimrc_tuner/' .. name .. '.lua'))(...)
+  return assert(loadfile(root .. '/lua/nvimrc_tuner/' .. name .. '.lua'))(...)
 end
 local tr = load('i18n').tr(req.lang)
 local H = load('history', tr)

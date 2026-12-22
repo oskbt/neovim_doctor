@@ -1,0 +1,3 @@
+#!/bin/sh
+self=$(readlink -f "$0" 2>/dev/null || echo "$0")
+exec "${NVIMRC_TUNER_NVIM:-nvim}" -l "$(dirname "$self")/lua/nvimrc_tuner/cli.lua" "$@"

@@ -405,7 +405,7 @@ function M.start(profile_path)
   wrap_api()
   vim.cmd('profile start ' .. vim.fn.fnameescape(prof))
   vim.cmd('profile! file *')
-  local group = vim.api.nvim_create_augroup('vimrc_tuner', {})
+  local group = vim.api.nvim_create_augroup('nvimrc_tuner', {})
   vim.api.nvim_create_autocmd('SourcePre', {
     group = group,
     callback = function(a)
@@ -420,7 +420,7 @@ function M.start(profile_path)
 end
 
 function M.stop()
-  pcall(vim.api.nvim_del_augroup_by_name, 'vimrc_tuner')
+  pcall(vim.api.nvim_del_augroup_by_name, 'nvimrc_tuner')
   snapshot()
   vim.cmd('profile dump')
   read_profile(prof)
