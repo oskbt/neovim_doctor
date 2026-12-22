@@ -21,9 +21,74 @@ local function check(group, name, fn)
   table.insert(out, at, { group = group, name = name, ok = res, note = note, na = res == nil })
 end
 
+--- provider の確認は外のプログラムを起動し、返事がなければいつまでも待つ。
+--- 別の Neovim にまとめて先に頼んでおき、決めた時間で打ち切る。
+local LIMIT = 10000
+local providers = {}
+do
+  local vars = {}
+  for _, k in ipairs({ 'python3_host_prog', 'node_host_prog', 'ruby_host_prog', 'perl_host_prog', 'loaded_python3_provider', 'loaded_node_provider', 'loaded_ruby_provider', 'loaded_perl_provider' }) do
+    vars[k] = vim.g[k]
+  end
+  local ask = {
+    python3 = "vim.fn.has('python3') == 1", ruby = "vim.fn.has('ruby') == 1", perl = "vim.fn.has('perl') == 1",
+    node = "vim.fn['provider#node#Prog']() ~= ''",
+    -- g:clipboard があれば、外のプログラムを探さない
+    clipboard = vim.g.clipboard == nil and "vim.fn['provider#clipboard#Executable']() ~= '' and vim.fn.has('clipboard') == 1" or nil,
+  }
+  for name, expr in pairs(ask) do
+    local lua = ("for k, v in pairs(vim.json.decode(vim.env.NEOVIM_DOCTOR_VARS)) do vim.g[k] = v end local ok, r = pcall(function() return %s end) io.stdout:write(ok and r and 'provider-yes' or 'provider-no')"):format(expr)
+    local ok, job = pcall(vim.system, { vim.v.progpath, '--clean', '--headless', '-n', '-i', 'NONE', '-c', 'lua ' .. lua, '-c', 'qa!' }, {
+      text = true, env = { NEOVIM_DOCTOR_VARS = vim.json.encode(next(vars) and vars or vim.empty_dict()) },
+    })
+    providers[name] = ok and job or nil
+  end
+end
+local started = vim.uv.hrtime()
+---@param missing string 使えないときの説明
+local function provider(name, missing)
+  local job = providers[name]
+  if not job then
+    return false, missing
+  end
+  local left = LIMIT - (vim.uv.hrtime() - started) / 1e6
+  local r = job:wait(math.max(math.floor(left), 1))
+  local text = r and r.stdout or ''
+  if not text:find('provider-', 1, true) then
+    return false, (tr('確認するプログラムが %d 秒たっても終わらない')):format(LIMIT / 1000)
+  end
+  return text:find('provider-yes', 1, true) ~= nil, missing
+end
+
+--- 'shell' でコマンドを動かし、出力が want になるか。
+--- :! や system() は返事を待ち続けるので、それを使う検査の前に、同じコマンドを時間を切って確かめる
+local shell_results = {}
+local function shell(cmd, want, input)
+  shell_results[cmd] = shell_results[cmd] or { (function()
+    local text = ''
+    local function read(_, data)
+      text = text .. table.concat(data, '\n')
+    end
+    local job = vim.fn.jobstart(cmd, { on_stdout = read })
+    if input then
+      vim.fn.chansend(job, input)
+    end
+    vim.fn.chanclose(job, 'stdin')
+    local code = vim.fn.jobwait({ job }, LIMIT)[1]
+    if code == -1 then
+      vim.fn.jobstop(job)
+      return false, (tr('確認するプログラムが %d 秒たっても終わらない')):format(LIMIT / 1000)
+    end
+    return code == 0 and vim.trim((text:gsub('%s+', ' '))) == want, (tr("'shell' が %s のとき失敗する")):format(vim.o.shell)
+  end)() }
+  return unpack(shell_results[cmd])
+end
+
 --- 使い捨てのバッファで `keys` を打った結果
 local function edit(lines, keys, opts)
   opts = opts or {}
+  local clipboard = vim.o.clipboard
+  vim.o.clipboard = '' -- OS のクリップボードを書き換えない
   local buf = vim.api.nvim_create_buf(false, true)
   local win = vim.api.nvim_get_current_win()
   local before = vim.api.nvim_win_get_buf(win)
@@ -38,6 +103,7 @@ local function edit(lines, keys, opts)
   local got = vim.api.nvim_buf_get_lines(buf, 0, -1, true)
   vim.api.nvim_win_set_buf(win, before)
   vim.api.nvim_buf_delete(buf, { force = true })
+  vim.o.clipboard = clipboard
   if not ok then
     error(err, 0)
   end
@@ -103,7 +169,7 @@ do
       end
     end
   end
-  load('vimfeatures', H, tr, check, changed)
+  load('vimfeatures', H, tr, check, changed, shell)
 end
 
 -- 標準のキー ------------------------------------------------------------------
@@ -129,21 +195,22 @@ end)
 
 -- 外とのやり取り --------------------------------------------------------------
 check(tr('外とのやり取り'), tr('クリップボード (+ レジスタ)'), function()
+  if vim.g.clipboard == nil then
+    return provider('clipboard', tr('クリップボードを扱うツールがない'))
+  end
   local ok, exe = pcall(vim.fn['provider#clipboard#Executable'])
   return ok and exe ~= '' and vim.fn.has('clipboard') == 1, tr('クリップボードを扱うツールがない')
 end)
 for _, p in ipairs({ { 'python3', 'Python 3' }, { 'node', 'Node.js' } }) do
   check(tr('外とのやり取り'), p[2] .. tr(' のプラグイン'), function()
     if p[1] == 'python3' then
-      return vim.fn.has('python3') == 1, tr('pynvim がないか、provider が無効')
+      return provider('python3', tr('pynvim がないか、provider が無効'))
     end
-    local ok, prog = pcall(vim.fn['provider#node#Prog'])
-    return ok and prog ~= '', tr('npm の neovim パッケージがない')
+    return provider('node', tr('npm の neovim パッケージがない'))
   end)
 end
 check(tr('外とのやり取り'), tr('シェルの実行 (:!, system())'), function()
-  local r = vim.fn.system('echo tuner')
-  return vim.v.shell_error == 0 and r:find('tuner') ~= nil, (tr("'shell' が %s のとき失敗する")):format(vim.o.shell)
+  return shell('echo tuner', 'tuner')
 end)
 check(tr('外とのやり取り'), ':terminal', function()
   if vim.fn.has('win32') == 1 then
@@ -188,6 +255,27 @@ end)
 check(tr('コードの支援'), tr('ファイル種別の判定'), function()
   return vim.g.did_load_filetypes ~= nil and vim.filetype.match({ filename = 'a.py' }) == 'python', tr(':filetype が無効')
 end)
+--- cmd が関数のとき、サーバーを起動させずに、起動しようとしたコマンドだけを受け取る。
+--- 起動をあきらめたときは、代わりにその理由を返す
+local function lsp_command(config)
+  local start, connect, log = vim.lsp.rpc.start, vim.lsp.rpc.connect, vim.lsp.log.error
+  local got, why
+  vim.lsp.rpc.start = function(cmd)
+    got = got or cmd
+    error('neovim_doctor')
+  end
+  vim.lsp.rpc.connect = function()
+    error('neovim_doctor')
+  end
+  vim.lsp.log.error = function(...)
+    why = why or table.concat(vim.tbl_map(tostring, { ... }), ' ')
+  end
+  config = vim.deepcopy(config)
+  config.root_dir = vim.fn.getcwd() -- ふつうはファイルを開いたときに決まる
+  pcall(config.cmd, {}, config)
+  vim.lsp.rpc.start, vim.lsp.rpc.connect, vim.lsp.log.error = start, connect, log
+  return got, why
+end
 if vim.lsp.config then
   local names = {}
   for name in pairs(vim.lsp._enabled_configs or {}) do
@@ -200,10 +288,17 @@ if vim.lsp.config then
       if not c then
         return false, tr('設定がない')
       end
-      if type(c.cmd) ~= 'table' then
+      local cmd, why = c.cmd, nil
+      if type(cmd) == 'function' then
+        cmd, why = lsp_command(c)
+      end
+      if not cmd and why then
+        return false, why
+      end
+      if type(cmd) ~= 'table' or type(cmd[1]) ~= 'string' then
         return nil, tr('cmd が関数なので調べられない')
       end
-      return vim.fn.executable(c.cmd[1]) == 1, c.cmd[1] .. tr(' が PATH にない')
+      return vim.fn.executable(cmd[1]) == 1, cmd[1] .. tr(' が PATH にない')
     end)
   end
 end
@@ -235,7 +330,7 @@ local function exe(name)
 end
 local function sh(cmd, timeout)
   local ok, r = pcall(function()
-    return vim.system(cmd, { text = true, timeout = timeout or 8000 }):wait()
+    return vim.system(cmd, { text = true }):wait(timeout or 8000)
   end)
   return ok and r or { code = -1, stdout = '', stderr = '' }
 end
@@ -323,7 +418,7 @@ check(tr('裏側'), tr('Tree-sitter のパーサーを作る'), function()
 end)
 for _, p in ipairs({ { 'ruby', 'Ruby' }, { 'perl', 'Perl' } }) do
   check(tr('裏側'), (':%s'):format(p[1]), function()
-    return vim.fn.has(p[1]) == 1, p[2] .. tr(' の provider がない')
+    return provider(p[1], p[2] .. tr(' の provider がない'))
   end)
 end
 

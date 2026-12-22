@@ -1,9 +1,12 @@
 --- Vim から受け継いだ機能を、利用者のオプションのもとで実際に動かす。
 --- 割り当てを通さず (normal!)、autocmd も止めて、一時バッファの中だけで試す。
-local H, tr, check, changed = ...
+local H, tr, check, changed, shell = ...
 
 --- 使い捨てのタブとバッファの中で fn を動かし、オプションを元に戻す。
 local function sandbox(lines, fn)
+  -- 'clipboard' に unnamedplus などがあると、削除やコピーで OS のクリップボードを書き換えてしまう
+  local clipboard = vim.o.clipboard
+  vim.o.clipboard = ''
   local ei, sel, so = vim.o.eventignore, vim.fn.getreginfo('z'), vim.fn.getreginfo('"')
   vim.o.eventignore = 'all'
   vim.cmd('tabnew')
@@ -23,6 +26,7 @@ local function sandbox(lines, fn)
   vim.fn.setreg('z', sel)
   vim.fn.setreg('"', so)
   vim.o.eventignore = ei
+  vim.o.clipboard = clipboard
   if not ok then
     error(a, 0)
   end
@@ -319,12 +323,20 @@ try(G, tr(':diffthis  差分の表示'), {}, { 'diffopt', 'diffexpr' }, { 'a', '
   return vim.fn.synIDattr(id, 'name') ~= ''
 end, true)
 check(G, tr(':r !  コマンドの出力を取り込む'), function()
+  local ok, why = shell('echo tuner', 'tuner')
+  if not ok then
+    return false, why
+  end
   return sandbox({ '' }, function()
     vim.cmd('silent r !echo tuner')
     return table.concat(text()):find('tuner') ~= nil
   end), tr("'shell' が %s のとき失敗する"):format(vim.o.shell)
 end)
 check(G, tr(':%!  外部コマンドに通す'), function()
+  local ok, why = shell('sort', 'a b', { 'b', 'a', '' })
+  if not ok then
+    return false, why
+  end
   return vim.deep_equal(sandbox({ 'b', 'a' }, function()
     vim.cmd('silent %!sort')
     return vim.tbl_map(vim.trim, text())

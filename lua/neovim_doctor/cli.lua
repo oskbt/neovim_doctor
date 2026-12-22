@@ -1,7 +1,7 @@
 --- 入り口。`nvim -l cli.lua …` で動く。
 local root = vim.fs.normalize(vim.fn.fnamemodify(debug.getinfo(1, 'S').source:sub(2), ':p:h:h:h'))
 
-local i18n = assert(loadfile(root .. '/lua/nvimrc_tuner/i18n.lua'))()
+local i18n = assert(loadfile(root .. '/lua/neovim_doctor/i18n.lua'))()
 local lang = i18n.lang()
 for i, a in ipairs(arg) do
   if a == '--lang' then
@@ -12,13 +12,13 @@ local tr = i18n.tr(lang)
 
 local USAGE = {}
 USAGE.ja = [[
-使い方: nvimrc_tuner [命令] [オプション]
+使い方: neovim_doctor [命令] [オプション]
 
   (なし)            設定全体を調べ、問題のあるものを並べる
-  key <キー>        そのキーを押すと何が起きるかをたどる     例: nvimrc_tuner key "<leader>f"
-                    < > の代わりに { } でも書ける          例: nvimrc_tuner key "{C-n}"
-  command <名前>    コマンドの先をたどる                     例: nvimrc_tuner command Files
-  function <名前>   関数の先をたどる                         例: nvimrc_tuner function foo#bar
+  key <キー>        そのキーを押すと何が起きるかをたどる     例: neovim_doctor key "<leader>f"
+                    < > の代わりに { } でも書ける          例: neovim_doctor key "{C-n}"
+  command <名前>    コマンドの先をたどる                     例: neovim_doctor command Files
+  function <名前>   関数の先をたどる                         例: neovim_doctor function foo#bar
   options           オプションが、どこで何に変えられ、そのとおりに効くかを調べる
   autocmds          autocmd の呼び先と、二重の登録を調べる
   features          Neovim の機能と、その裏側 (外部ツール) が使えるかを試す
@@ -40,13 +40,13 @@ USAGE.ja = [[
 設定は実際に読み込みますが、割り当ての中身は実行しません。
 終了コード: 0 = 問題なし、1 = 使えないものがある、2 = 調べられなかった]]
 USAGE.en = [[
-Usage: nvimrc_tuner [command] [options]
+Usage: neovim_doctor [command] [options]
 
   (none)            check the whole config and list what has problems
-  key <key>         follow what happens when a key is pressed   e.g. nvimrc_tuner key "<leader>f"
-                    { } can be written for < >                  e.g. nvimrc_tuner key "{C-n}"
-  command <name>    follow a command                            e.g. nvimrc_tuner command Files
-  function <name>   follow a function                           e.g. nvimrc_tuner function foo#bar
+  key <key>         follow what happens when a key is pressed   e.g. neovim_doctor key "<leader>f"
+                    { } can be written for < >                  e.g. neovim_doctor key "{C-n}"
+  command <name>    follow a command                            e.g. neovim_doctor command Files
+  function <name>   follow a function                           e.g. neovim_doctor function foo#bar
   options           show which options are changed where, and whether they take effect
   autocmds          check what autocommands call, and duplicate ones
   features          try Neovim features and the external tools behind them
@@ -69,7 +69,7 @@ The config is really loaded, but what the mappings do is not run.
 Exit status: 0 = no problems, 1 = something is broken, 2 = could not check]]
 
 local function die(msg)
-  io.stderr:write('nvimrc_tuner: ' .. msg .. '\n')
+  io.stderr:write('neovim_doctor: ' .. msg .. '\n')
   os.exit(2)
 end
 
@@ -157,7 +157,7 @@ local function launch(name, clean, what)
   local f = assert(io.open(tmp .. '/' .. name .. '.req', 'wb'))
   f:write(vim.mpack.encode(req))
   f:close()
-  local cmd = { o.nvim, '--headless', '-n', '-i', 'NONE', '--cmd', 'lua dofile(vim.env.NVIMRC_TUNER_ROOT .. "/lua/nvimrc_tuner/probe.lua")' }
+  local cmd = { o.nvim, '--headless', '-n', '-i', 'NONE', '--cmd', 'lua dofile(vim.env.NEOVIM_DOCTOR_ROOT .. "/lua/neovim_doctor/probe.lua")' }
   if clean then
     table.insert(cmd, '--clean')
   elseif o.vimrc then
@@ -168,14 +168,14 @@ local function launch(name, clean, what)
     table.insert(cmd, o.file)
   end
   local ok, job = pcall(vim.system, cmd, {
-    env = environment({ NVIMRC_TUNER_ROOT = root, NVIMRC_TUNER_REQ = tmp .. '/' .. name .. '.req' }),
+    env = environment({ NEOVIM_DOCTOR_ROOT = root, NEOVIM_DOCTOR_REQ = tmp .. '/' .. name .. '.req' }),
     clear_env = true, text = true, timeout = o.timeout * 1000,
   })
   if not ok then
     die(tostring(job))
   end
   return function()
-    local r = job:wait()
+    local r = job:wait(o.timeout * 1000 + 3000) -- 孫のプロセスが出力をつかんだままでも、ここで打ち切る
     local fh = io.open(req.out, 'rb')
     if not fh then
       return nil, r
@@ -529,7 +529,7 @@ local function help_view(brief)
     end
   end
   if brief then
-    put(c('dim', tr('  内訳は nvimrc_tuner help')))
+    put(c('dim', tr('  内訳は neovim_doctor help')))
     put()
     return
   end
@@ -640,8 +640,8 @@ else
   features_view()
 end
 
-if vim.env.NVIMRC_TUNER_OUT then
-  vim.fn.writefile(buf, vim.env.NVIMRC_TUNER_OUT)
+if vim.env.NEOVIM_DOCTOR_OUT then
+  vim.fn.writefile(buf, vim.env.NEOVIM_DOCTOR_OUT)
 end
 io.stdout:write(table.concat(buf, '\n') .. '\n')
 io.stdout:flush()

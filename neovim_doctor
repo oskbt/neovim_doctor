@@ -1,0 +1,3 @@
+#!/bin/sh
+self=$(readlink -f "$0" 2>/dev/null || echo "$0")
+exec "${NEOVIM_DOCTOR_NVIM:-nvim}" -l "$(dirname "$self")/lua/neovim_doctor/cli.lua" "$@"

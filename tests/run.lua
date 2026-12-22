@@ -2,10 +2,22 @@
 -- わざと壊した tests/config/init.vim を調べ、判定が合っているかを見る。
 local root = vim.fs.normalize(vim.fn.fnamemodify(debug.getinfo(1, 'S').source:sub(2), ':p:h:h'))
 local nvim = vim.env.TUNER_TEST_NVIM or vim.v.progpath
+-- 設定の中で呼ぶ外部コマンドには、必ずある nvim を使う
+vim.env.PATH = vim.fs.dirname(vim.v.progpath) .. (vim.fn.has('win32') == 1 and ';' or ':') .. vim.env.PATH
 local function start(...)
-  return vim.system({ vim.v.progpath, '-l', root .. '/lua/nvimrc_tuner/cli.lua', '--nvim', nvim, '--no-color', '--lang', 'ja', '-u', root .. '/tests/config/init.vim', ... }, { text = true, timeout = 60000 })
+  return vim.system({ vim.v.progpath, '-l', root .. '/lua/neovim_doctor/cli.lua', '--nvim', nvim, '--no-color', '--lang', 'ja', '-u', root .. '/tests/config/init.vim', ... }, { text = true, timeout = 60000 })
 end
+-- 返事をしないシェルと、書き込みを記録するクリップボード
+local clip = vim.fn.tempname()
+vim.env.DOCTOR_TEST_CLIP = clip
+local slow = vim.system({ vim.v.progpath, '-l', root .. '/lua/neovim_doctor/cli.lua', '--nvim', nvim, '--no-color', '--lang', 'ja', '-u', root .. '/tests/config/slow.vim', 'features' }, { text = true, timeout = 60000 })
+local bash = vim.env.ProgramFiles and vim.env.ProgramFiles .. '/Git/usr/bin/bash.exe' or ''
+bash = vim.fn.has('win32') == 1 and vim.uv.fs_stat(bash) and bash or nil
+vim.env.DOCTOR_TEST_BASH = bash
 local jobs = {
+  slow = slow,
+  sort = vim.system({ vim.v.progpath, '-l', root .. '/lua/neovim_doctor/cli.lua', '--nvim', nvim, '--no-color', '--lang', 'ja', '-u', root .. '/tests/config/sort.vim', 'features' }, { text = true, timeout = 60000 }),
+  bash = bash and vim.system({ vim.v.progpath, '-l', root .. '/lua/neovim_doctor/cli.lua', '--nvim', nvim, '--no-color', '--lang', 'ja', '-u', root .. '/tests/config/bash.vim', 'features' }, { text = true, timeout = 60000 }),
   all = start('-a'), Q = start('key', 'Q'), a = start('key', '<leader>a', '-m', 'n'), d = start('key', '<leader>d', '-m', 'n'), help = start('help', 'keys'),
   k = start('key', '<leader>k', '-m', 'n'), none = start('key', '<leader>0', '-m', 'n'), guard = start('command', 'Guard'), func = start('function', 'here#typo'),
   brace = start('key', '{leader}a', '-m', 'n'),
@@ -28,14 +40,13 @@ local function has(name, text, want)
 end
 local broken = out.all:match('■ 使えない  .-\n\n') or ''
 out.broken = broken
-for _, k in ipairs({ 'b', 'c', 'e', 'f', 'g', 'i', 'j', 'l', 'm', 'o', 'q', 'r' }) do
+for _, k in ipairs({ 'b', 'c', 'e', 'f', 'i', 'j', 'l', 'm', 'o', 'q', 'r' }) do
   has('broken', '✗ <Space>' .. k .. ' →')
 end
-for _, k in ipairs({ 'a', 'd', 'h', 'jj', 'k', 'n', 'p', 's', 't', 'u', 'v', 'x', 'y', 'z' }) do
+for _, k in ipairs({ 'a', 'd', 'g', 'h', 'jj', 'k', 'n', 'p', 's', 't', 'u', 'v', 'x', 'y', 'z' }) do
   has('broken', '✗ <Space>' .. k .. ' →', false)
 end
 has('broken', '✗ :Prog')
-has('broken', 'noremap なので <Plug>')
 has('broken', '-bar がないので')
 has('all', '! <Space>n')
 has('all', ':NotUsed', false)
@@ -62,6 +73,24 @@ has('feat', 'gcc  コメントの切り替え')
 has('feat', '↺ v  選択して削除')
 has('feat', '標準と動きが違う: selection=exclusive')
 has('feat', '結果が違う', false)
+has('feat', '✓ LSP: docfn_ok')
+has('slow', '10 秒たっても終わらない')
+if bash then
+  has('bash', '✓ シェルの実行')
+  has('bash', '✓ :r !')
+end
+has('slow', '✓ "ayy')
+has('sort', '✓ シェルの実行')
+has('sort', '✗ :%!')
+has('sort', '10 秒たっても終わらない')
+has('slow', '✓ クリップボード')
+has('slow', '結果が違う', false)
+if vim.uv.fs_stat(clip) then
+  failed = failed + 1
+  print('NG クリップボードを書き換えた: ' .. table.concat(vim.fn.readfile(clip), ' | ') .. '\n')
+end
+has('feat', 'no-such-server')
+has('feat', 'docfn: gave up')
 has('opt', '✗ wildmenu=false')
 has('opt', "'ignorecase' が無効なので効かない")
 has('opt', '✗ omnifunc=here#typo')

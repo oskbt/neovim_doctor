@@ -26,7 +26,7 @@ nnoremap dd "_dd
 execute 'nnoremap <leader>q ' .. ':Good<CR>'
 nnoremap <leader>q :Good<Bar>Good<CR>
 function! s:Local() abort
-  call system('ls')
+  call system('nvim --version')
 endfunction
 command! Good echo 1
 command! -nargs=1 One echo <q-args>
@@ -89,3 +89,12 @@ autocmd User TunerB echo 1
 autocmd User TunerB echo 1
 autocmd User TunerC call here#func()
 set selection=exclusive
+lua << LSP
+if vim.lsp.config then
+  local function start(exe) return function(d) return vim.lsp.rpc.start({ exe }, d) end end
+  vim.lsp.config('docfn_ok', { cmd = start('nvim'), filetypes = { 'docfn' } })
+  vim.lsp.config('docfn_ng', { cmd = start('no-such-server'), filetypes = { 'docfn' } })
+  vim.lsp.config('docfn_no', { cmd = function() vim.lsp.log.error('docfn: gave up') end, filetypes = { 'docfn' } })
+  vim.lsp.enable({ 'docfn_ok', 'docfn_ng', 'docfn_no' })
+end
+LSP

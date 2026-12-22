@@ -30,7 +30,7 @@ local EN = {
   ['Neovim の標準'] = 'Neovim default',
   ['わざと無効にしている'] = 'disabled on purpose',
   ['押したときに dein がプラグインを読み込む'] = 'dein loads the plugin when the key is pressed',
-  ['noremap なので <Plug> の先に進まない。nmap などにする'] = 'noremap does not expand <Plug>; use nmap or similar',
+  ['確認するプログラムが %d 秒たっても終わらない'] = 'the program used for the check did not finish within %d seconds',
   ['割り当てがない'] = 'not mapped',
   ['このモードにはない (あるのは %s)'] = 'not mapped in this mode (only in %s)',
   ['ノーマル'] = 'Normal',
@@ -183,7 +183,7 @@ local EN = {
   ['  置き換えた先が使えない %d'] = '  %d replaced by something broken',
   ['  届かない %d'] = '  %d unreachable',
   ['  この Neovim にはない %d'] = '  %d not in this Neovim',
-  ['  内訳は nvimrc_tuner help'] = '  details: nvimrc_tuner help',
+  ['  内訳は neovim_doctor help'] = '  details: neovim_doctor help',
   ['Neovim %s  設定: %s  (読み込んだファイル %d)'] = 'Neovim %s  config: %s  (%d files loaded)',
   ['なし'] = 'none',
   [' にはどのモードでも割り当てがない'] = ' is not mapped in any mode',
@@ -300,7 +300,7 @@ end
 --- 言語を決める。指定がなければ Neovim の表示言語に従う。
 ---@param want? string
 function M.lang(want)
-  want = want or vim.env.NVIMRC_TUNER_LANG
+  want = want or vim.env.NEOVIM_DOCTOR_LANG
   if want == 'ja' or want == 'en' then
     return want
   end

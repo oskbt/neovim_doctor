@@ -825,11 +825,7 @@ function M.map(m, mode, ctx)
       end
     end
     first = false
-    if m.noremap == 1 and m.script ~= 1 then
-      push(n, node('map', plug, 'broken', tr('noremap なので <Plug> の先に進まない。nmap などにする')))
-    else
-      M.plug(n, plug, mode, sub)
-    end
+    M.plug(n, plug, mode, sub) -- <Plug> は noremap でも展開される
     ::continue::
   end
   local sid_map = rhs:match('^<SID>[^<%s]+$')
